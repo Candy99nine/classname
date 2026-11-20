@@ -140,6 +140,17 @@ button{
     white-space: nowrap;
 }
 .tab:active{ transform: scale(.95); }
+.tab-item{ position: relative; display: inline-flex; align-items: center; }
+.tab-edit{
+    position: absolute; top: 1px; right: 1px;
+    width: 17px; height: 17px; border-radius: 50%;
+    background: rgba(255,255,255,.92); color: var(--ink-soft);
+    font-size: 11px; line-height: 15px; text-align: center;
+    border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+    opacity: .9; z-index: 2; padding: 0;
+}
+.tab-edit:active{ transform: scale(.88); }
+.tab-item.active .tab-edit{ color: var(--pink); border-color: var(--pink-soft); }
 .tab.active{
     background: linear-gradient(135deg, #FF9FAE 0%, #FF8FA3 100%);
     color: #fff;
@@ -1900,6 +1911,28 @@ body.edit-mode .pending-col .card.ghost{
     </div>
 </div>
 
+<!-- 弹窗：编辑任务（改名 / 删除） -->
+<div class="modal" id="tabEditModal">
+    <div class="modal-card">
+        <div class="modal-head">
+            <h3>编辑任务</h3>
+            <button class="x" data-close="tabEditModal">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label>任务名称</label>
+                <input type="text" id="editTabNameInput" maxlength="10" placeholder="例如：早读、数学作业">
+            </div>
+            <p style="font-size:14px;color:#8A7568;line-height:1.6;">改名字不影响已经打好的卡。删除会把这个任务的打卡记录一起删掉，至少要保留一个任务。</p>
+        </div>
+        <div class="modal-foot">
+            <button class="btn-ghost" id="deleteTabBtn" style="color:var(--danger)">删除任务</button>
+            <button class="btn-ghost" data-close="tabEditModal">取消</button>
+            <button class="btn-main" id="confirmEditTabBtn">保存</button>
+        </div>
+    </div>
+</div>
+
 <!-- 弹窗：存今天 -->
 <div class="modal" id="saveModal">
     <div class="modal-card">
@@ -2257,8 +2290,9 @@ function parseUrlParams() {
                 state.activeTab = targetId;
             } else {
                 const newId = 'custom_' + Date.now();
-                const sourceStudents = state.tabs[DEFAULT_TABS[0].id]
-                    ? JSON.parse(JSON.stringify(state.tabs[DEFAULT_TABS[0].id].students))
+                const baseTab = state.tabs[DEFAULT_TABS[0].id] || Object.values(state.tabs)[0];
+                const sourceStudents = baseTab
+                    ? JSON.parse(JSON.stringify(baseTab.students))
                     : createTab({id:newId,name:taskName}, DEFAULT_NAMES).students;
                 state.tabs[newId] = {
                     id: newId, name: taskName, students: sourceStudents,
@@ -3222,12 +3256,26 @@ function cycleWaveTheme() {
 function renderTabs() {
     const frag = document.createDocumentFragment();
     Object.values(state.tabs).forEach(t => {
+        const wrap = document.createElement('div');
+        wrap.className = 'tab-item' + (state.activeTab === t.id ? ' active' : '');
+
         const btn = document.createElement('button');
         btn.className = 'tab' + (state.activeTab === t.id ? ' active' : '');
         btn.type = 'button';
         btn.textContent = t.name;
         btn.addEventListener('click', () => switchTab(t.id));
-        frag.appendChild(btn);
+        btn.addEventListener('dblclick', e => { e.preventDefault(); openTabEditor(t.id); });
+
+        const edit = document.createElement('button');
+        edit.className = 'tab-edit';
+        edit.type = 'button';
+        edit.textContent = '\u270e';
+        edit.title = '改名 / 删除';
+        edit.addEventListener('click', e => { e.stopPropagation(); openTabEditor(t.id); });
+
+        wrap.appendChild(btn);
+        wrap.appendChild(edit);
+        frag.appendChild(wrap);
     });
     elTabs.innerHTML = '';
     elTabs.appendChild(frag);
@@ -3650,11 +3698,48 @@ function confirmAddTab() {
     const name = ($('#newTabName').value || '').trim();
     if (!name) { toast('请输入任务名称'); return; }
     let newId = 'custom_' + Date.now();
-    const sourceTab = state.tabs[DEFAULT_TABS[0].id];
+    const sourceTab = state.tabs[DEFAULT_TABS[0].id] || Object.values(state.tabs)[0];
     const sourceStudents = sourceTab ? JSON.parse(JSON.stringify(sourceTab.students)) : [];
     state.tabs[newId] = { id: newId, name: name, students: sourceStudents, passed: {}, seq: 0 };
     state.activeTab = newId;
     save(); closeModal('addTabModal'); render(); toast('新任务已创建');
+}
+
+let editingTabId = null;
+function openTabEditor(tabId) {
+    if (!state.tabs[tabId]) return;
+    editingTabId = tabId;
+    $('#editTabNameInput').value = state.tabs[tabId].name;
+    const del = $('#deleteTabBtn');
+    del.dataset.confirm = '0';
+    del.textContent = '删除任务';
+    openModal('tabEditModal');
+    setTimeout(() => { const inp = $('#editTabNameInput'); inp.focus(); inp.select(); }, 150);
+}
+
+function confirmTabRename() {
+    const name = ($('#editTabNameInput').value || '').trim();
+    if (!name) { toast('请输入任务名称'); return; }
+    if (!state.tabs[editingTabId]) { closeModal('tabEditModal'); return; }
+    state.tabs[editingTabId].name = name;
+    save(); closeModal('tabEditModal'); render(); toast('已改名为「' + name + '」');
+}
+
+function handleTabDelete() {
+    const ids = Object.keys(state.tabs);
+    if (ids.length <= 1) { toast('至少要留一个任务'); return; }
+    const del = $('#deleteTabBtn');
+    if (del.dataset.confirm !== '1') {
+        del.dataset.confirm = '1';
+        del.textContent = '⚠ 再点一次确认删除';
+        return;
+    }
+    const id = editingTabId;
+    const nm = state.tabs[id] ? state.tabs[id].name : '';
+    delete state.tabs[id];
+    if (state.activeTab === id) state.activeTab = Object.keys(state.tabs)[0];
+    editingTabId = null;
+    save(); closeModal('tabEditModal'); render(); toast('已删除「' + nm + '」');
 }
 
 function openRoster() {
@@ -4117,6 +4202,9 @@ $$('.modal').forEach(m => { m.addEventListener('click', e => { if (e.target === 
 $('#addTabBtn').addEventListener('click', openAddTab);
 $('#confirmAddTabBtn').addEventListener('click', confirmAddTab);
 $('#newTabName').addEventListener('keydown', e => { if (e.key === 'Enter') confirmAddTab(); });
+$('#confirmEditTabBtn').addEventListener('click', confirmTabRename);
+$('#editTabNameInput').addEventListener('keydown', e => { if (e.key === 'Enter') confirmTabRename(); });
+$('#deleteTabBtn').addEventListener('click', handleTabDelete);
 $('#confirmSaveBtn').addEventListener('click', confirmSaveToday);
 $('#projectName').addEventListener('keydown', e => { if (e.key === 'Enter') confirmSaveToday(); });
 $('#addStudentBtn').addEventListener('click', addStudentRow);
