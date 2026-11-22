@@ -1138,6 +1138,8 @@ body.edit-mode .pending-col .card.ghost{
     backdrop-filter: blur(2px);
 }
 .modal.active{ display: flex; }
+/* 今日记录 / 历史详情弹窗：始终浮在其他弹窗（如历史存档列表）之上 */
+#recordModal{ z-index: 120; }
 
 .modal-card{
     width: 100%;
@@ -1505,6 +1507,17 @@ body.edit-mode .pending-col .card.ghost{
 .report-sec.ok .tag{ background: #E2F8EA; color: #3E8A5C; }
 .report-sec.no .tag{ background: #FFE9EE; color: #D9567A; }
 .tag img{ width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+
+/* 历史详情里可点击切换完成状态的名字标签 */
+.tag.tag-toggle{ cursor: pointer; transition: transform .12s ease, box-shadow .16s ease, filter .16s ease; }
+.tag.tag-toggle:active{ transform: scale(.9); }
+.tag.tag-toggle:hover{ filter: brightness(.97); box-shadow: 0 2px 7px rgba(90,74,66,.16); }
+.tag.tag-toggle::after{ content: '↔'; margin-left: 3px; font-size: 11px; opacity: .5; }
+.record-edit-hint{
+    font-size: 13px; font-weight: 800; color: #B4784A; line-height: 1.6;
+    background: #FFF4E4; border: 1.5px dashed #FFD9A8; border-radius: 12px;
+    padding: 8px 12px; margin-bottom: 12px; text-align: center;
+}
 
 .his-row{
     display: flex;
@@ -2122,6 +2135,7 @@ const pinyinCache = new Map();
 const undoStack = [];
 let editMode = false;
 let editingStudentId = null;
+let activeRecordH = null;   // 当前打开的历史存档；null 表示"今日记录"（只读）
 let audioCtx = null;
 
 let comboCount = 0;
@@ -3933,7 +3947,7 @@ function resetAvatar() {
     save(); render(); closeModal('avatarModal'); toast('已恢复默认头像');
 }
 
-function buildRecordHTML(tab, date, isHistory, records) {
+function buildRecordHTML(tab, date, isHistory, records, editable) {
     let passed, pending;
     if (isHistory) {
         passed = records.filter(r => r.passed);
@@ -3943,6 +3957,9 @@ function buildRecordHTML(tab, date, isHistory, records) {
         pending = tab.students.filter(s => !tab.passed[s.id]);
     }
     let html = '';
+    if (editable) {
+        html += '<div class="record-edit-hint">💡 想改的话，点一下名字就能「完成 ↔ 未完成」来回切换，改完自动保存</div>';
+    }
     html += '<div class="report-title">' + esc(isHistory ? '' : tab.name) + ' 打卡记录</div>';
     html += '<div class="report-meta">';
     html += '📅 日期：<b>' + esc(date) + '</b><br>';
@@ -3958,21 +3975,60 @@ function buildRecordHTML(tab, date, isHistory, records) {
         }).forEach(s => {
             const t = isHistory ? s.time : tab.passed[s.id].time;
             const timeStr = t ? new Date(t).toTimeString().slice(0, 5) : '';
-            html += '<span class="tag">' + esc(s.name) + (timeStr ? ' · ' + timeStr : '') + '</span>';
+            const tagIdx = isHistory ? records.indexOf(s) : -1;
+            html += '<span class="tag' + (editable ? ' tag-toggle' : '') + '"' +
+                    (editable ? ' data-idx="' + tagIdx + '" title="点一下改成未完成"' : '') +
+                    '>' + esc(s.name) + (timeStr ? ' · ' + timeStr : '') + '</span>';
         });
     }
     html += '</div></div>';
     html += '<div class="report-sec no"><h4>❌ 未完成（' + pending.length + '）</h4><div class="tags">';
     if (pending.length === 0) html += '<span class="tag">无</span>';
-    else pending.forEach(s => { html += '<span class="tag">' + esc(s.name) + '</span>'; });
+    else pending.forEach(s => {
+        const tagIdx = isHistory ? records.indexOf(s) : -1;
+        html += '<span class="tag' + (editable ? ' tag-toggle' : '') + '"' +
+                (editable ? ' data-idx="' + tagIdx + '" title="点一下改成已完成"' : '') +
+                '>' + esc(s.name) + '</span>';
+    });
     html += '</div></div>';
     return html;
 }
 
+// 渲染详情弹窗：h 为空 = 今日记录（只读），h 为某条存档 = 可点击修改
+function renderRecordDetail(h) {
+    activeRecordH = h || null;
+    if (h) {
+        $('#recordTitle').textContent = h.project + ' (' + h.date + ')';
+        $('#recordBody').innerHTML = buildRecordHTML(null, h.date, true, h.records, true);
+    } else {
+        const tab = currentTab();
+        $('#recordTitle').textContent = '今日记录';
+        $('#recordBody').innerHTML = buildRecordHTML(tab, state.date, false, null, false);
+    }
+}
+
+// 点历史详情里的名字：完成 <-> 未完成 来回切换，并同步存档统计
+function toggleRecordTag(idx) {
+    const h = activeRecordH;
+    if (!h || state.history.indexOf(h) < 0) return;
+    if (!Array.isArray(h.records) || !h.records[idx]) return;
+    const r = h.records[idx];
+    r.passed = !r.passed;
+    h.passed = h.records.filter(x => x.passed).length;
+    h.total  = h.records.length;
+    save();
+    renderRecordDetail(h);
+    // 同步更新历史列表行上的 "已完成/总数"
+    const row = document.querySelector('.his-row[data-hid="' + h.id + '"]');
+    if (row) {
+        const numEl = row.querySelector('.his-num');
+        if (numEl) numEl.textContent = h.passed + '/' + h.total;
+    }
+    toast(r.passed ? '✅ 已改成：完成' : '↩ 已改成：未完成');
+}
+
 function openRecord() {
-    const tab = currentTab();
-    $('#recordTitle').textContent = '今日记录';
-    $('#recordBody').innerHTML = buildRecordHTML(tab, state.date, false);
+    renderRecordDetail(null);
     openModal('recordModal');
 }
 
@@ -3988,6 +4044,7 @@ function openHistory() {
     state.history.forEach(h => {
         const row = document.createElement('div');
         row.className = 'his-row';
+        row.dataset.hid = h.id;
         row.innerHTML = `
             <div class="his-date">${h.date || ''}</div>
             <div class="his-name">${h.project || ''}</div>
@@ -4002,8 +4059,7 @@ function openHistory() {
             }
         });
         row.addEventListener('click', () => {
-            $('#recordTitle').textContent = h.project + ' (' + h.date + ')';
-            $('#recordBody').innerHTML = buildRecordHTML(null, h.date, true, h.records);
+            renderRecordDetail(h);
             openModal('recordModal');
         });
         frag.appendChild(row);
@@ -4198,6 +4254,14 @@ $('#resetItem').addEventListener('click', () => {
 
 $$('[data-close]').forEach(btn => { btn.addEventListener('click', () => closeModal(btn.dataset.close)); });
 $$('.modal').forEach(m => { m.addEventListener('click', e => { if (e.target === m) m.classList.remove('active'); }); });
+
+// 历史详情里的名字：点一下就切换完成 / 未完成（用事件委托，重新渲染后依然有效）
+$('#recordBody').addEventListener('click', e => {
+    const tag = e.target.closest('.tag-toggle');
+    if (!tag || !activeRecordH) return;
+    const idx = Number(tag.dataset.idx);
+    if (Number.isInteger(idx) && idx >= 0) toggleRecordTag(idx);
+});
 
 $('#addTabBtn').addEventListener('click', openAddTab);
 $('#confirmAddTabBtn').addEventListener('click', confirmAddTab);
