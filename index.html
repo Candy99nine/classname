@@ -46,6 +46,23 @@ s.parentNode.insertBefore(hm, s);
     --radius:     18px;
     --shadow:     0 2px 6px rgba(255,143,163,.10), 0 6px 18px rgba(255,143,163,.08);
     --shadow-sm:  0 1px 3px rgba(140,110,90,.10);
+
+    /* 卡片尺寸：--card-scale 由「卡片大小」按钮控制，各断点只改基准值 */
+    --card-scale: 1;
+    --card-minw: 115px;
+    --card-h: 92px;
+    --card-radius: 20px;
+    --grid-gap: 8px;
+    --avatar-s: 40px;
+    --avatar-fs: 20px;
+    --avatar-txt-fs: 18px;
+    --cname-fs: 17px;
+    --cname-long-fs: 14px;
+    --passed-card-h: 82px;
+    --passed-avatar-s: 34px;
+    --passed-avatar-fs: 17px;
+    --passed-cname-fs: 15px;
+    --passed-cname-long-fs: 13px;
 }
 
 /* ==========================================================================
@@ -184,6 +201,41 @@ button{
     box-shadow: var(--shadow-sm);
 }
 .add-tab-btn:active{ transform: scale(.92); }
+
+/* 卡片大小加减器（顶栏） */
+.size-ctrl{
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: #FFF1E6;
+    border-radius: 12px;
+    padding: 3px;
+    box-shadow: var(--shadow-sm);
+}
+.size-ctrl .sz-btn{
+    width: 30px;
+    height: 36px;
+    border-radius: 9px;
+    font-size: 20px;
+    font-weight: 900;
+    color: var(--pink);
+    background: rgba(255,255,255,.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform .12s ease, background .15s ease;
+}
+.size-ctrl .sz-btn:active{ transform: scale(.88); background: #fff; }
+.size-ctrl .sz-btn:disabled{ opacity: .32; }
+.size-ctrl .sz-val{
+    min-width: 38px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+}
 
 .progress-wrap{
     flex: 1;
@@ -366,8 +418,8 @@ button{
     overflow-y: auto;
     overflow-x: hidden;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--card-minw) * var(--card-scale)), 1fr));
+    gap: calc(var(--grid-gap) * var(--card-scale));
     align-content: start;
     padding: 2px;
     scrollbar-width: none;
@@ -378,16 +430,16 @@ button{
 /* ---------- 3.3 卡片 ---------- */
 .card{
     position: relative;
-    height: 92px;
-    border-radius: 20px;
+    height: calc(var(--card-h) * var(--card-scale));
+    border-radius: calc(var(--card-radius) * var(--card-scale));
     background: var(--card);
     box-shadow: var(--shadow);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    padding: 8px 6px;
+    gap: calc(5px * var(--card-scale));
+    padding: calc(8px * var(--card-scale)) calc(6px * var(--card-scale));
     transition: transform .12s ease, box-shadow .16s ease;
     overflow: hidden;
     transform: translateZ(0);
@@ -404,14 +456,14 @@ button{
 }
 
 .avatar{
-    width: 40px;
-    height: 40px;
+    width: calc(var(--avatar-s) * var(--card-scale));
+    height: calc(var(--avatar-s) * var(--card-scale));
     border-radius: 50%;
     flex: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
+    font-size: calc(var(--avatar-fs) * var(--card-scale));
     font-weight: 800;
     color: #fff;
     overflow: hidden;
@@ -426,12 +478,12 @@ button{
 }
 .avatar.txt{
     color: #6A5548;
-    font-size: 18px;
+    font-size: calc(var(--avatar-txt-fs) * var(--card-scale));
     letter-spacing: 0;
 }
 
 .cname{
-    font-size: 17px;
+    font-size: calc(var(--cname-fs) * var(--card-scale));
     font-weight: 800;
     color: var(--ink);
     line-height: 1.15;
@@ -441,17 +493,17 @@ button{
     max-width: 100%;
     letter-spacing: .2px;
 }
-.cname.long{ font-size: 14px; }
+.cname.long{ font-size: calc(var(--cname-long-fs) * var(--card-scale)); }
 
 .passed-col .card{
-    height: 82px;
+    height: calc(var(--passed-card-h) * var(--card-scale));
     background: #FFFFFF;
     box-shadow: 0 1px 3px rgba(126,217,160,.18), 0 3px 10px rgba(126,217,160,.10);
 }
 .passed-col .card::before{ background: var(--green); height: 4px; }
-.passed-col .avatar{ width: 34px; height: 34px; font-size: 17px; }
-.passed-col .cname{ font-size: 15px; color: #3E7A55; }
-.passed-col .cname.long{ font-size: 13px; }
+.passed-col .avatar{ width: calc(var(--passed-avatar-s) * var(--card-scale)); height: calc(var(--passed-avatar-s) * var(--card-scale)); font-size: calc(var(--passed-avatar-fs) * var(--card-scale)); }
+.passed-col .cname{ font-size: calc(var(--passed-cname-fs) * var(--card-scale)); color: #3E7A55; }
+.passed-col .cname.long{ font-size: calc(var(--passed-cname-long-fs) * var(--card-scale)); }
 
 body.edit-mode .pending-col .card{
     box-shadow: 0 0 0 3px var(--orange), var(--shadow);
@@ -604,6 +656,25 @@ body.edit-mode .pending-col .card.ghost{
     transition: transform .12s ease, background .2s ease, box-shadow .2s ease;
 }
 .mic-btn:active{ transform: scale(.92); }
+
+/* 面板折叠按钮 + 折叠态 */
+.fold-btn{
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    background: #FFF1E6;
+    color: #C97B4E;
+    font-size: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform .12s ease, background .2s ease;
+}
+.fold-btn:active{ transform: scale(.92); }
+.right-dash.folded{ padding: 8px 12px; gap: 0; }
+.right-dash.folded .wave-stage{ display: none; }
+.right-dash.folded .fold-btn{ background: #FFE3D2; }
+
 .mic-btn.active{
     background: linear-gradient(135deg, #FF9FAE 0%, #FF8FA3 100%);
     color: #fff;
@@ -1648,6 +1719,9 @@ body.edit-mode .pending-col .card.ghost{
         width: 100%;
         padding: 0;
     }
+    .size-ctrl{ order: 2; }
+    .size-ctrl .sz-btn{ width: 32px; height: 40px; font-size: 20px; }
+    .size-ctrl .sz-val{ min-width: 34px; font-size: 11px; }
     .icon-btn{ order: 2; margin-left: auto; width: 44px; height: 44px; font-size: 18px; }
     .tab{ padding: 0 14px; font-size: 15px; height: 38px; }
     .prog-text{ font-size: 16px; }
@@ -1662,14 +1736,21 @@ body.edit-mode .pending-col .card.ghost{
     
     .last-ten-tip{ font-size: 13px; padding: 8px; margin-bottom: 6px; }
 
-    .grid{ grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 6px; }
-    .card{ height: 76px; border-radius: 16px; }
-    .avatar{ width: 30px; height: 30px; font-size: 16px; }
-    .cname{ font-size: 14px; }
-    .cname.long{ font-size: 12px; }
-    .passed-col .card{ height: 70px; }
-    .passed-col .avatar{ width: 26px; height: 26px; font-size: 14px; }
-    .passed-col .cname{ font-size: 13px; }
+    :root{
+        --card-minw: 90px; --card-h: 76px; --card-radius: 16px; --grid-gap: 6px;
+        --avatar-s: 30px; --avatar-fs: 16px; --avatar-txt-fs: 16px;
+        --cname-fs: 14px; --cname-long-fs: 12px;
+        --passed-card-h: 70px; --passed-avatar-s: 26px; --passed-avatar-fs: 14px;
+        --passed-cname-fs: 13px; --passed-cname-long-fs: 12px;
+    }
+    .grid{ grid-template-columns: repeat(auto-fill, minmax(calc(var(--card-minw) * var(--card-scale)), 1fr)); gap: calc(var(--grid-gap) * var(--card-scale)); }
+    .card{ height: calc(var(--card-h) * var(--card-scale)); border-radius: calc(var(--card-radius) * var(--card-scale)); }
+    .avatar{ width: calc(var(--avatar-s) * var(--card-scale)); height: calc(var(--avatar-s) * var(--card-scale)); font-size: calc(var(--avatar-fs) * var(--card-scale)); }
+    .cname{ font-size: calc(var(--cname-fs) * var(--card-scale)); }
+    .cname.long{ font-size: calc(var(--cname-long-fs) * var(--card-scale)); }
+    .passed-col .card{ height: calc(var(--passed-card-h) * var(--card-scale)); }
+    .passed-col .avatar{ width: calc(var(--passed-avatar-s) * var(--card-scale)); height: calc(var(--passed-avatar-s) * var(--card-scale)); font-size: calc(var(--passed-avatar-fs) * var(--card-scale)); }
+    .passed-col .cname{ font-size: calc(var(--passed-cname-fs) * var(--card-scale)); }
     .ghost-mark{ width: 15px; height: 15px; font-size: 10px; right: 4px; top: 6px; }
     .medal-badge{ font-size: 18px; top: -2px; left: -2px; }
 
@@ -1713,14 +1794,21 @@ body.edit-mode .pending-col .card.ghost{
 }
 
 @media (min-width: 1600px){
-    .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-    .card{ height: 100px; }
-    .avatar{ width: 44px; height: 44px; font-size: 22px; }
-    .cname{ font-size: 18px; }
-    .cname.long{ font-size: 16px; }
-    .passed-col .card{ height: 90px; }
-    .passed-col .avatar{ width: 38px; height: 38px; font-size: 18px; }
-    .passed-col .cname{ font-size: 16px; }
+    :root{
+        --card-minw: 130px; --card-h: 100px;
+        --avatar-s: 44px; --avatar-fs: 22px; --avatar-txt-fs: 20px;
+        --cname-fs: 18px; --cname-long-fs: 16px;
+        --passed-card-h: 90px; --passed-avatar-s: 38px; --passed-avatar-fs: 18px;
+        --passed-cname-fs: 16px; --passed-cname-long-fs: 14px;
+    }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--card-minw) * var(--card-scale)), 1fr)); }
+    .card{ height: calc(var(--card-h) * var(--card-scale)); }
+    .avatar{ width: calc(var(--avatar-s) * var(--card-scale)); height: calc(var(--avatar-s) * var(--card-scale)); font-size: calc(var(--avatar-fs) * var(--card-scale)); }
+    .cname{ font-size: calc(var(--cname-fs) * var(--card-scale)); }
+    .cname.long{ font-size: calc(var(--cname-long-fs) * var(--card-scale)); }
+    .passed-col .card{ height: calc(var(--passed-card-h) * var(--card-scale)); }
+    .passed-col .avatar{ width: calc(var(--passed-avatar-s) * var(--card-scale)); height: calc(var(--passed-avatar-s) * var(--card-scale)); font-size: calc(var(--passed-avatar-fs) * var(--card-scale)); }
+    .passed-col .cname{ font-size: calc(var(--passed-cname-fs) * var(--card-scale)); }
     .wave-stage{ height: 170px; }
     .mic-btn{ width: 50px; height: 50px; font-size: 22px; }
 }
@@ -1745,6 +1833,12 @@ body.edit-mode .pending-col .card.ghost{
         <div class="progress-wrap">
             <div class="prog-text" id="progText">已交 <span class="num">0</span> / 0</div>
             <div class="prog-bar"><div class="topbar-fill" id="progFill"></div></div>
+        </div>
+
+        <div class="size-ctrl" title="人名卡片大小">
+            <button class="sz-btn" id="cardSmaller" title="卡片变小">−</button>
+            <span class="sz-val" id="cardSizeVal">100%</span>
+            <button class="sz-btn" id="cardBigger" title="卡片变大">＋</button>
         </div>
 
         <button class="icon-btn" id="soundBtn" title="声音开关">🔊</button>
@@ -1783,6 +1877,7 @@ body.edit-mode .pending-col .card.ghost{
                     <div class="mic-side">
                         <button class="mic-btn" id="micBtn" title="开启 / 关闭麦克风">🎤</button>
                         <button class="mic-btn" id="micThemeBtn" title="切换音浪配色">🎨</button>
+                        <button class="fold-btn" id="dashFoldBtn" title="折叠 / 展开音控面板">⌃</button>
                     </div>
                 </div>
 
@@ -2131,6 +2226,9 @@ const DEFAULT_NAMES = [
     '韩语昕', '冯博文', '曹欣妍', '邓皓轩'
 ];
 
+/* 卡片大小档位：与 --card-scale 对应，第 3 档为 100% */
+const CARD_SCALES = [0.70, 0.80, 0.90, 1.00, 1.12, 1.25, 1.40];
+
 const EMOJIS = ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮',
                 '🐷','🐸','🐵','🐔','🐧','🐦','🐤','🦄','🐝','🦋','🐞','🐢',
                 '🐬','🐳','🦖','🦕','🐙','🦉'];
@@ -2259,6 +2357,8 @@ function initState() {
             activeTab: DEFAULT_TABS[0].id,
             soundOn: true,
             pinMode: true,
+            cardSize: 3,
+            dashFolded: false,
             date: todayStr(),
             tabs: {},
             history: []
@@ -2285,6 +2385,8 @@ function initState() {
     if (!Array.isArray(s.history)) s.history = [];
     if (typeof s.soundOn !== 'boolean') s.soundOn = true;
     if (typeof s.pinMode !== 'boolean') s.pinMode = true;
+    if (!Number.isInteger(s.cardSize) || s.cardSize < 0 || s.cardSize >= CARD_SCALES.length) s.cardSize = 3;
+    if (typeof s.dashFolded !== 'boolean') s.dashFolded = false;
 
     return s;
 }
@@ -4167,6 +4269,8 @@ function restoreBackup() {
             activeTab: parsed.activeTab || Object.keys(parsed.tabs)[0],
             soundOn: typeof parsed.soundOn === 'boolean' ? parsed.soundOn : true,
             pinMode: typeof parsed.pinMode === 'boolean' ? parsed.pinMode : true,
+            cardSize: (Number.isInteger(parsed.cardSize) && parsed.cardSize >= 0 && parsed.cardSize < CARD_SCALES.length) ? parsed.cardSize : 3,
+            dashFolded: typeof parsed.dashFolded === 'boolean' ? parsed.dashFolded : false,
             date: parsed.date || todayStr(),
             tabs: {},
             history: Array.isArray(parsed.history) ? parsed.history : []
@@ -4187,7 +4291,7 @@ function restoreBackup() {
             };
         });
         state = newState;
-        save(); renderSoundBtn(); renderPinState(); render();
+        save(); renderSoundBtn(); renderPinState(); applyCardSize(); applyDashFold(); render();
         closeModal('backupModal'); toast('数据恢复成功');
     } catch (e) { alert('恢复失败：' + e.message); }
 }
@@ -4205,6 +4309,44 @@ function togglePinMode(silent) {
     if (!silent) toast(state.pinMode ? '📌 已开启固定：其他头像位置不动' : '已关闭固定：未交的卡片会自动补位');
 }
 
+/* ---------- 卡片大小 ---------- */
+function applyCardSize() {
+    const scale = CARD_SCALES[state.cardSize];
+    document.documentElement.style.setProperty('--card-scale', String(scale));
+    const val = $('#cardSizeVal');
+    if (val) val.textContent = Math.round(scale * 100) + '%';
+    const minus = $('#cardSmaller');
+    const plus = $('#cardBigger');
+    if (minus) minus.disabled = state.cardSize <= 0;
+    if (plus) plus.disabled = state.cardSize >= CARD_SCALES.length - 1;
+}
+
+function changeCardSize(delta, silent) {
+    const next = Math.min(CARD_SCALES.length - 1, Math.max(0, state.cardSize + delta));
+    if (next === state.cardSize) return;
+    state.cardSize = next;
+    save(); applyCardSize();
+    if (!silent) toast('卡片大小：' + Math.round(CARD_SCALES[next] * 100) + '%');
+}
+
+/* ---------- 音控面板折叠 ---------- */
+function applyDashFold() {
+    const dash = $('.right-dash');
+    const btn = $('#dashFoldBtn');
+    if (dash) dash.classList.toggle('folded', !!state.dashFolded);
+    if (btn) {
+        btn.textContent = state.dashFolded ? '⌄' : '⌃';
+        btn.title = state.dashFolded ? '展开音控面板' : '折叠音控面板（给名字腾地方）';
+    }
+}
+
+function toggleDashFold() {
+    state.dashFolded = !state.dashFolded;
+    save(); applyDashFold();
+    if (typeof resizeWave === 'function') setTimeout(resizeWave, 30);
+    toast(state.dashFolded ? '音控已收起，名字能多看两行' : '音控已展开');
+}
+
 function doReset() {
     const tab = currentTab();
     pushUndo(tab);
@@ -4217,6 +4359,9 @@ function doReset() {
    13. 事件绑定
    ========================================================================== */
 elSoundBtn.addEventListener('click', () => { state.soundOn = !state.soundOn; save(); renderSoundBtn(); if (state.soundOn) playDing(); });
+$('#cardSmaller').addEventListener('click', () => changeCardSize(-1));
+$('#cardBigger').addEventListener('click', () => changeCardSize(1));
+$('#dashFoldBtn').addEventListener('click', toggleDashFold);
 $('#micBtn').addEventListener('click', toggleMic);
 $('#micThemeBtn').addEventListener('click', cycleWaveTheme);
 $('#undoBtn').addEventListener('click', undo);
@@ -4334,6 +4479,8 @@ function boot() {
     parseUrlParams();
     renderSoundBtn();
     renderPinState();
+    applyCardSize();
+    applyDashFold();
     pinyinReady = detectPinyin();
     render();
     initStage();
