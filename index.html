@@ -505,6 +505,35 @@ button{
 .passed-col .cname{ font-size: calc(var(--passed-cname-fs) * var(--card-scale)); color: #3E7A55; }
 .passed-col .cname.long{ font-size: calc(var(--passed-cname-long-fs) * var(--card-scale)); }
 
+/* ---------- 进阶任务：已交卡片上的标记 ---------- */
+.passed-col .card.card-advance{
+    background: #FFF9EF;
+    box-shadow: 0 1px 3px rgba(232,160,60,.20), 0 3px 10px rgba(232,160,60,.12);
+}
+.passed-col .card.card-advance::before{ background: var(--orange); }
+.passed-col .card.card-advance .cname{ color: #A86A1E; }
+.adv-badge{
+    position: absolute; top: 4px; right: 5px;
+    font-size: 11px; line-height: 1; color: #C97A12;
+    pointer-events: none;
+}
+.adv-group-title{
+    display: flex; align-items: center; gap: 6px;
+    margin: 12px 2px 6px; font-size: 13px; color: #A86A1E; font-weight: 600;
+}
+.adv-group-title .adv-num{
+    background: #FBE6C6; color: #A86A1E; border-radius: 9px;
+    padding: 1px 7px; font-size: 12px;
+}
+.adv-rename{
+    background: none; border: none; cursor: pointer;
+    color: #C97A12; font-size: 14px; padding: 0 2px; line-height: 1;
+}
+.adv-rename:active{ transform: scale(.9); }
+body.advance-on .passed-col .col-title{ color: #C97A12; }
+body.advance-on .passed-col .col-head{ border-color: #F0D3A0; }
+body.advance-on .passed-col .col-count{ background: #FBE6C6; color: #A86A1E; }
+
 body.edit-mode .pending-col .card{
     box-shadow: 0 0 0 3px var(--orange), var(--shadow);
 }
@@ -1866,6 +1895,15 @@ body.edit-mode .pending-col .card.ghost{
                 <span class="col-count" id="passedCount">0</span>
             </div>
             <div class="grid" id="passedGrid"></div>
+            <div id="advanceWrap" class="advance-wrap" hidden>
+                <div class="adv-group-title">
+                    <span>🎯</span>
+                    <span id="advanceTitle">进阶任务</span>
+                    <span class="adv-num" id="advanceCount">0</span>
+                    <button class="adv-rename" id="advanceRenameBtn" title="改个名字">✎</button>
+                </div>
+                <div class="grid" id="advanceGrid"></div>
+            </div>
 
             <!-- 右侧控制台 -->
             <div class="right-dash">
@@ -1988,6 +2026,10 @@ body.edit-mode .pending-col .card.ghost{
             <span class="ico">📌</span><span>左侧头像固定</span>
             <span class="pin-state" id="pinState">开</span>
         </button>
+        <button class="menu-item" data-action="advance">
+            <span class="ico">🎯</span><span>进阶任务</span>
+            <span class="pin-state" id="advanceState">关</span>
+        </button>
         <button class="menu-item" data-action="avatar">
             <span class="ico">🖼</span><span>换头像</span>
         </button>
@@ -2026,6 +2068,27 @@ body.edit-mode .pending-col .card.ghost{
         <div class="modal-foot">
             <button class="btn-ghost" data-close="addTabModal">取消</button>
             <button class="btn-main" id="confirmAddTabBtn">创建</button>
+        </div>
+    </div>
+</div>
+
+<!-- 弹窗：进阶任务改名 -->
+<div class="modal" id="advanceNameModal">
+    <div class="modal-card">
+        <div class="modal-head">
+            <h3>给进阶任务改个名字</h3>
+            <button class="x" data-close="advanceNameModal">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label>名字</label>
+                <input type="text" id="advanceNameInput" maxlength="8" placeholder="例如：进阶任务">
+            </div>
+            <p style="font-size:14px;color:#8A7568;line-height:1.6;">叫它订正、再背、任务二都行，只是个记号，不影响打卡统计。</p>
+        </div>
+        <div class="modal-foot">
+            <button class="btn-ghost" data-close="advanceNameModal">取消</button>
+            <button class="btn-main" id="confirmAdvanceNameBtn">保存</button>
         </div>
     </div>
 </div>
@@ -2359,6 +2422,8 @@ function initState() {
             pinMode: true,
             cardSize: 3,
             dashFolded: false,
+            advanceOn: false,
+            advanceName: '进阶任务',
             date: todayStr(),
             tabs: {},
             history: []
@@ -2387,6 +2452,8 @@ function initState() {
     if (typeof s.pinMode !== 'boolean') s.pinMode = true;
     if (!Number.isInteger(s.cardSize) || s.cardSize < 0 || s.cardSize >= CARD_SCALES.length) s.cardSize = 3;
     if (typeof s.dashFolded !== 'boolean') s.dashFolded = false;
+    if (typeof s.advanceOn !== 'boolean') s.advanceOn = false;
+    if (typeof s.advanceName !== 'string' || !s.advanceName.trim()) s.advanceName = '进阶任务';
 
     return s;
 }
@@ -3463,8 +3530,32 @@ function makeCard(student, isPassed, rank) {
     nm.textContent = student.name;
     btn.appendChild(nm);
 
+    const tab = currentTab();
+    const isAdv = isPassed && !!state.advanceOn && !!(tab.passed[student.id] && tab.passed[student.id].adv);
+    if (isAdv) {
+        btn.classList.add('card-advance');
+        const badge = document.createElement('span');
+        badge.className = 'adv-badge';
+        badge.textContent = '🎯';
+        btn.appendChild(badge);
+    }
+
+    let pressTimer = null;
+    let longFired = false;
+    if (isPassed && state.advanceOn) {
+        const startPress = () => { longFired = false; pressTimer = setTimeout(() => { longFired = true; setPassed(student.id, false); toast('已退回未交'); }, 600); };
+        const cancelPress = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+        btn.addEventListener('pointerdown', startPress);
+        btn.addEventListener('pointerup', cancelPress);
+        btn.addEventListener('pointerleave', cancelPress);
+        btn.addEventListener('pointercancel', cancelPress);
+        btn.addEventListener('contextmenu', e => { e.preventDefault(); cancelPress(); setPassed(student.id, false); toast('已退回未交'); });
+    }
+
     btn.addEventListener('click', () => {
+        if (longFired) { longFired = false; return; }
         if (editMode) openAvatarModal(student.id);
+        else if (isPassed && state.advanceOn) toggleAdvance(student.id);
         else if (isPassed) setPassed(student.id, false);
         else setPassed(student.id, true);
     });
@@ -3556,6 +3647,16 @@ function renderPending() {
 function renderPassed() {
     const tab = currentTab();
     const list = tab.students.filter(s => tab.passed[s.id]).sort((a, b) => (tab.passed[a.id].seq || 0) - (tab.passed[b.id].seq || 0));
+
+    const advanceWrap = $('#advanceWrap');
+    const advanceGrid = $('#advanceGrid');
+    const advanceCnt = $('#advanceCount');
+    const advanceTitle = $('#advanceTitle');
+    const on = !!state.advanceOn;
+    if (advanceWrap) advanceWrap.hidden = !on;
+    if (advanceTitle) advanceTitle.textContent = state.advanceName;
+    document.body.classList.toggle('advance-on', on);
+
     elPassedGrid.innerHTML = '';
     elPassedCnt.textContent = list.length;
     if (list.length === 0) {
@@ -3563,11 +3664,34 @@ function renderPassed() {
         tip.className = 'empty-tip';
         tip.innerHTML = '<span class="big">🍬</span>还没有人交呢';
         elPassedGrid.appendChild(tip);
+        if (advanceGrid) advanceGrid.innerHTML = '';
+        if (advanceCnt) advanceCnt.textContent = 0;
         return;
     }
-    const frag = document.createDocumentFragment();
-    list.forEach((s, idx) => frag.appendChild(makeCard(s, true, idx + 1)));
-    elPassedGrid.appendChild(frag);
+
+    const normal = on ? list.filter(s => !tab.passed[s.id].adv) : list;
+    const advanced = on ? list.filter(s => tab.passed[s.id].adv) : [];
+    if (advanceCnt) advanceCnt.textContent = advanced.length;
+
+    if (normal.length === 0) {
+        const tip = document.createElement('div');
+        tip.className = 'empty-tip';
+        tip.innerHTML = '<span class="big">🎯</span>都进进阶任务啦';
+        elPassedGrid.appendChild(tip);
+    } else {
+        const frag = document.createDocumentFragment();
+        normal.forEach((s, idx) => frag.appendChild(makeCard(s, true, idx + 1)));
+        elPassedGrid.appendChild(frag);
+    }
+
+    if (advanceGrid) {
+        advanceGrid.innerHTML = '';
+        if (advanced.length) {
+            const frag2 = document.createDocumentFragment();
+            advanced.forEach(s => frag2.appendChild(makeCard(s, true, 0)));
+            advanceGrid.appendChild(frag2);
+        }
+    }
 }
 
 function render() {
@@ -4271,6 +4395,8 @@ function restoreBackup() {
             pinMode: typeof parsed.pinMode === 'boolean' ? parsed.pinMode : true,
             cardSize: (Number.isInteger(parsed.cardSize) && parsed.cardSize >= 0 && parsed.cardSize < CARD_SCALES.length) ? parsed.cardSize : 3,
             dashFolded: typeof parsed.dashFolded === 'boolean' ? parsed.dashFolded : false,
+            advanceOn: typeof parsed.advanceOn === 'boolean' ? parsed.advanceOn : false,
+            advanceName: (typeof parsed.advanceName === 'string' && parsed.advanceName.trim()) ? parsed.advanceName.trim().slice(0, 8) : '进阶任务',
             date: parsed.date || todayStr(),
             tabs: {},
             history: Array.isArray(parsed.history) ? parsed.history : []
@@ -4291,7 +4417,7 @@ function restoreBackup() {
             };
         });
         state = newState;
-        save(); renderSoundBtn(); renderPinState(); applyCardSize(); applyDashFold(); render();
+        save(); renderSoundBtn(); renderPinState(); renderAdvanceState(); applyCardSize(); applyDashFold(); render();
         closeModal('backupModal'); toast('数据恢复成功');
     } catch (e) { alert('恢复失败：' + e.message); }
 }
@@ -4347,6 +4473,46 @@ function toggleDashFold() {
     toast(state.dashFolded ? '音控已收起，名字能多看两行' : '音控已展开');
 }
 
+/* ---------- 进阶任务 ---------- */
+function renderAdvanceState() {
+    const badge = $('#advanceState');
+    if (badge) {
+        badge.textContent = state.advanceOn ? '开' : '关';
+        badge.classList.toggle('off', !state.advanceOn);
+    }
+}
+
+function toggleAdvanceMode(silent) {
+    state.advanceOn = !state.advanceOn;
+    save(); renderAdvanceState(); render();
+    if (!silent) toast(state.advanceOn ? '🎯 进阶任务已开启：点已交卡片打个记号' : '进阶任务已关闭');
+}
+
+function toggleAdvance(id) {
+    const tab = currentTab();
+    if (!tab.passed[id]) return;
+    pushUndo(tab);
+    const p = tab.passed[id];
+    p.adv = !p.adv;
+    save(); render();
+    toast(p.adv ? '🎯 已标进「' + state.advanceName + '」' : '已移回交好了');
+}
+
+function openAdvanceNameModal() {
+    const input = $('#advanceNameInput');
+    if (input) input.value = state.advanceName;
+    openModal('advanceNameModal');
+}
+
+function confirmAdvanceName() {
+    const input = $('#advanceNameInput');
+    const name = (input ? input.value : '').trim().slice(0, 8);
+    if (!name) { toast('名字不能空着'); return; }
+    state.advanceName = name;
+    save(); render(); closeModal('advanceNameModal');
+    toast('已改名为「' + name + '」');
+}
+
 function doReset() {
     const tab = currentTab();
     pushUndo(tab);
@@ -4362,6 +4528,10 @@ elSoundBtn.addEventListener('click', () => { state.soundOn = !state.soundOn; sav
 $('#cardSmaller').addEventListener('click', () => changeCardSize(-1));
 $('#cardBigger').addEventListener('click', () => changeCardSize(1));
 $('#dashFoldBtn').addEventListener('click', toggleDashFold);
+const advRenameBtn = $('#advanceRenameBtn');
+if (advRenameBtn) advRenameBtn.addEventListener('click', e => { e.stopPropagation(); openAdvanceNameModal(); });
+const advConfirmBtn = $('#confirmAdvanceNameBtn');
+if (advConfirmBtn) advConfirmBtn.addEventListener('click', confirmAdvanceName);
 $('#micBtn').addEventListener('click', toggleMic);
 $('#micThemeBtn').addEventListener('click', cycleWaveTheme);
 $('#undoBtn').addEventListener('click', undo);
@@ -4391,6 +4561,7 @@ $$('.menu-item[data-action]').forEach(btn => {
         elMenu.classList.remove('active');
         if (action === 'roster') openRoster();
         else if (action === 'pin') togglePinMode();
+        else if (action === 'advance') toggleAdvanceMode();
         else if (action === 'avatar') toggleEditMode();
         else if (action === 'record') openRecord();
         else if (action === 'history') openHistory();
@@ -4479,6 +4650,7 @@ function boot() {
     parseUrlParams();
     renderSoundBtn();
     renderPinState();
+    renderAdvanceState();
     applyCardSize();
     applyDashFold();
     pinyinReady = detectPinyin();
