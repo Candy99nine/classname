@@ -1984,7 +1984,6 @@ body.edit-mode .pending-col .card.ghost{
     <footer class="bottombar">
         <button class="tb" id="undoBtn">↩ 撤销</button>
         <button class="tb primary" id="saveTodayBtn">存今天</button>
-        <button class="tb" id="csvBtn">导出 CSV</button>
         <button class="tb" id="randomBtn">🎲 抽签</button>
         <button class="tb more" id="moreBtn">⋯</button>
     </footer>
@@ -2019,6 +2018,9 @@ body.edit-mode .pending-col .card.ghost{
 <!-- 更多菜单 -->
 <div class="menu" id="menu">
     <div class="menu-panel">
+        <button class="menu-item" data-action="csv">
+            <span class="ico">📄</span><span>导出 CSV</span>
+        </button>
         <button class="menu-item" data-action="roster">
             <span class="ico">👥</span><span>名单管理</span>
         </button>
@@ -4536,7 +4538,6 @@ $('#micBtn').addEventListener('click', toggleMic);
 $('#micThemeBtn').addEventListener('click', cycleWaveTheme);
 $('#undoBtn').addEventListener('click', undo);
 $('#saveTodayBtn').addEventListener('click', openSaveToday);
-$('#csvBtn').addEventListener('click', exportCSV);
 $('#randomBtn').addEventListener('click', openRandomModal);
 $('#startRollBtn').addEventListener('click', startRoll);
 
@@ -4559,7 +4560,8 @@ $$('.menu-item[data-action]').forEach(btn => {
     btn.addEventListener('click', () => {
         const action = btn.dataset.action;
         elMenu.classList.remove('active');
-        if (action === 'roster') openRoster();
+        if (action === 'csv') exportCSV();
+        else if (action === 'roster') openRoster();
         else if (action === 'pin') togglePinMode();
         else if (action === 'advance') toggleAdvanceMode();
         else if (action === 'avatar') toggleEditMode();
