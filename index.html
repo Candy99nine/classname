@@ -1425,6 +1425,36 @@ body.edit-mode .pending-col .card.ghost{
 /* ==========================================================================
    7. 名单编辑 / 抽签弹窗
    ========================================================================== */
+.roster-sort{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #FFF5EF;
+}
+.roster-sort .rs-label{
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-right: auto;
+}
+.roster-sort .rs-btn{
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink-soft);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+    cursor: pointer;
+}
+.roster-sort .rs-btn.active{
+    background: var(--pink);
+    border-color: var(--pink);
+    color: #fff;
+}
 .roster-list{
     display: flex;
     flex-direction: column;
@@ -2149,6 +2179,11 @@ body.edit-mode .pending-col .card.ghost{
             <button class="x" data-close="rosterModal">×</button>
         </div>
         <div class="modal-body">
+            <div class="roster-sort">
+                <span class="rs-label">卡片排队</span>
+                <button type="button" class="rs-btn active" data-sort="pinyin">按音序</button>
+                <button type="button" class="rs-btn" data-sort="sid">按学号</button>
+            </div>
             <div class="roster-list" id="rosterList"></div>
             <button class="add-row" id="addStudentBtn">＋ 添加学生</button>
 
@@ -2456,6 +2491,8 @@ function initState() {
     if (typeof s.dashFolded !== 'boolean') s.dashFolded = false;
     if (typeof s.advanceOn !== 'boolean') s.advanceOn = false;
     if (typeof s.advanceName !== 'string' || !s.advanceName.trim()) s.advanceName = '进阶任务';
+    /* 卡片排队方式：pinyin=音序（原有默认），sid=学号。老数据没这个字段，一律按音序，不影响在用老师 */
+    if (s.sortBy !== 'pinyin' && s.sortBy !== 'sid') s.sortBy = 'pinyin';
 
     return s;
 }
@@ -2528,10 +2565,34 @@ function fullPinyin(name) {
     return v;
 }
 
-function sortPending(tab) {
-    const pending = tab.students.filter(s => !tab.passed[s.id]);
-    if (!pinyinReady) return pending;
-    return pending.slice().sort((a, b) => {
+/* 学号取数字部分：'25'→25、'01'→1、'1班'→1；空/非数字排最后 */
+function sidNumber(s) {
+    const raw = String((s && s.sid) || '').trim();
+    if (!raw) return null;
+    const m = raw.match(/\d+/);
+    if (!m) return null;
+    const n = Number(m[0]);
+    return Number.isFinite(n) ? n : null;
+}
+
+/* 统一排队：sortBy==='sid' 按学号，否则按原音序（老用户默认） */
+function sortByMode(list) {
+    const arr = list.slice();
+    if (state && state.sortBy === 'sid') {
+        return arr.sort((a, b) => {
+            const na = sidNumber(a), nb = sidNumber(b);
+            const oa = na === null ? 1 : 0, ob = nb === null ? 1 : 0;
+            if (oa !== ob) return oa - ob;
+            if (na !== null && nb !== null && na !== nb) return na - nb;
+            if (na === null && nb === null) {
+                const sa = String(a.sid || ''), sb = String(b.sid || '');
+                if (sa !== sb) return sa < sb ? -1 : 1;
+            }
+            return a.id - b.id;
+        });
+    }
+    if (!pinyinReady) return arr;
+    return arr.sort((a, b) => {
         const pa = fullPinyin(a.name);
         const pb = fullPinyin(b.name);
         if (pa !== pb) return pa < pb ? -1 : 1;
@@ -2539,15 +2600,12 @@ function sortPending(tab) {
     });
 }
 
+function sortPending(tab) {
+    return sortByMode(tab.students.filter(s => !tab.passed[s.id]));
+}
+
 function sortedAll(tab) {
-    const list = tab.students.slice();
-    if (!pinyinReady) return list;
-    return list.sort((a, b) => {
-        const pa = fullPinyin(a.name);
-        const pb = fullPinyin(b.name);
-        if (pa !== pb) return pa < pb ? -1 : 1;
-        return a.id - b.id;
-    });
+    return sortByMode(tab.students);
 }
 
 /* ==========================================================================
@@ -3998,6 +4056,8 @@ function handleTabDelete() {
 function openRoster() {
     const tab = currentTab();
     $('#rosterTabName').textContent = tab.name;
+    // 按钮高亮跟随已保存的设置
+    $$('.roster-sort .rs-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === state.sortBy));
     renderRosterList();
     openModal('rosterModal');
 }
@@ -4011,7 +4071,9 @@ function renderRosterList() {
         return;
     }
     const frag = document.createDocumentFragment();
-    tab.students.forEach(s => {
+    // 默认音序模式保持名单原顺序（老用户零影响）；只有主动切到学号才按学号展示
+    const ordered = state.sortBy === 'sid' ? sortByMode(tab.students) : tab.students;
+    ordered.forEach(s => {
         const row = document.createElement('div');
         row.className = 'roster-row';
         row.dataset.id = s.id;
@@ -4603,6 +4665,19 @@ $('#projectName').addEventListener('keydown', e => { if (e.key === 'Enter') conf
 $('#addStudentBtn').addEventListener('click', addStudentRow);
 $('#saveRosterBtn').addEventListener('click', saveRoster);
 $('#bulkImportBtn').addEventListener('click', bulkImport);
+$$('.roster-sort .rs-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const mode = btn.dataset.sort;
+        if (!state || state.sortBy === mode) return;
+        state.sortBy = mode;
+        save();
+        // 同步按钮高亮
+        $$('.roster-sort .rs-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === mode));
+        renderRosterList();
+        render();
+        toast(mode === 'sid' ? '已改为按学号排队' : '已改为按音序排队');
+    });
+});
 $('#avatarCamera').addEventListener('change', handleAvatarFile);
 $('#avatarFile').addEventListener('change', handleAvatarFile);
 $('#avatarResetBtn').addEventListener('click', resetAvatar);
